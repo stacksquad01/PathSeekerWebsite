@@ -1,0 +1,68 @@
+version: '3.8'
+
+services:
+  mongodb:
+    image: mongo:7.0
+    container_name: pathseeker-mongodb
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: admin
+      MONGO_INITDB_ROOT_PASSWORD: password123
+      MONGO_INITDB_DATABASE: pathseeker
+    volumes:
+      - mongodb_data:/data/db
+    ports:
+      - "27017:27017"
+    networks:
+      - pathseeker-network
+
+  backend:
+    build: ./backend
+    container_name: pathseeker-backend
+    restart: unless-stopped
+    environment:
+      NODE_ENV: development
+      PORT: 5000
+      MONGODB_URI: mongodb://admin:password123@mongodb:27017/pathseeker?authSource=admin
+      JWT_SECRET: your-jwt-secret-key-here
+      JWT_REFRESH_SECRET: your-refresh-secret-key-here
+      JWT_EXPIRE: 15m
+      JWT_REFRESH_EXPIRE: 7d
+      SMTP_HOST: smtp.gmail.com
+      SMTP_PORT: 587
+      SMTP_USER: your-email@gmail.com
+      SMTP_PASS: your-app-password
+      FRONTEND_URL: http://localhost:3000
+    ports:
+      - "5000:5000"
+    depends_on:
+      - mongodb
+    networks:
+      - pathseeker-network
+    volumes:
+      - ./backend:/app
+      - /app/node_modules
+
+  frontend:
+    build: ./frontend
+    container_name: pathseeker-frontend
+    restart: unless-stopped
+    environment:
+      REACT_APP_API_BASE_URL: http://localhost:5000/api
+      REACT_APP_GOOGLE_ANALYTICS_ID: GA_MEASUREMENT_ID
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+    networks:
+      - pathseeker-network
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+
+volumes:
+  mongodb_data:
+
+networks:
+  pathseeker-network:
+    driver: bridge
